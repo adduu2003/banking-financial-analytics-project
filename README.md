@@ -26,19 +26,39 @@ The workflow follows a simple structure:
 
 ---
 
+## What the analysis shows
+
+- **682 loans** totaled **103.26 million in original principal**. Status C accounted for **403 loans (59.1%)** and **66.9% of original principal**.
+- **Sokolov’s 50% status-B share came from one status-B loan out of two.** Show counts alongside district percentages and use district rankings to decide where to investigate further.
+
+![Original loan principal by repayment status](assets/loan-principal-by-status.svg)
+
+## Run locally
+
+Create a fresh PostgreSQL project database. From the repository root, install Python dependencies with `python -m pip install -r requirements.txt`. Put the CSV files next to the notebooks in `Python/`, then launch JupyterLab from that directory and run the notebooks in numbered order.
+
+1. Obtain the [PKDD’99 Berka dataset](https://sorry.vse.cz/~berka/challenge/pkdd1999/). The notebooks expect headered semicolon-delimited files named `district.csv`, `account.csv`, `client.csv`, `disp.csv`, `card.csv`, `loan.csv`, `order.csv`, and `trans.csv`. Rename source files if needed.
+2. Run [schema setup](SQL/01_berka_setup_and_profiling.sql). Its row-count queries can be rerun after the import.
+3. Import the files in the order above with semicolon as the delimiter, a header row, and `?` as the source NULL marker for the affected district fields. Map `order.csv` to `bank_order` and match differing source headers to the target columns in the schema.
+4. Run [validation](SQL/02_berka_data_validation.sql), then [business analysis](SQL/03_berka_sql_analysis.sql). Expect **4,500 accounts**, **682 loans**, and **1,056,320 transactions** for the dataset used here.
+
+---
+
 ## 📁 Project Structure
 
 ```text
-berka-banking-financial-analytics/
-│
-├── 01_berka_setup_and_profiling.sql
-├── 02_berka_data_validation.sql
-├── 03_berka_sql_analysis.sql
-├── DataQuality.md
-│
-├── 01_data_preparation_and_profiling.ipynb
-├── 02_berka_python_analysis.ipynb
-│
+banking-financial-analytics-project/
+├── SQL/
+│   ├── 01_berka_setup_and_profiling.sql
+│   ├── 02_berka_data_validation.sql
+│   └── 03_berka_sql_analysis.sql
+├── Python/
+│   ├── 01_data_preparation_and_profiling.ipynb
+│   └── 02_berka_python_analysis.ipynb
+├── assets/
+│   └── loan-principal-by-status.svg
+├── Data_Quality.md
+├── requirements.txt
 └── README.md
 ```
 
@@ -46,12 +66,12 @@ berka-banking-financial-analytics/
 
 | File | Purpose |
 |---|---|
-| `01_berka_setup_and_profiling.sql` | Creates the 8-table PostgreSQL schema, relationships, constraints, indexes, loads/profiles the data, and verifies row counts |
-| `02_berka_data_validation.sql` | Performs data-quality, integrity, date, numeric, categorical, and relationship checks |
-| `03_berka_sql_analysis.sql` | Contains 10 SQL business-analysis questions covering customers, accounts, transactions, standing orders, loans, regions, and cards |
-| `DataQuality.md` | Consolidated SQL + Python data-quality assessment, flags, impact, treatment, and analytical limitations |
-| `01_data_preparation_and_profiling.ipynb` | Loads, prepares, profiles, validates, and checks the eight Berka datasets in Python |
-| `02_berka_python_analysis.ipynb` | Performs 12 business-analysis questions across four analytical modules with visualizations and business insights |
+| [01_berka_setup_and_profiling.sql](SQL/01_berka_setup_and_profiling.sql) | Creates the 8-table PostgreSQL schema, relationships, constraints, indexes, profiles imported data, and verifies row counts |
+| [02_berka_data_validation.sql](SQL/02_berka_data_validation.sql) | Performs data-quality, integrity, date, numeric, categorical, and relationship checks |
+| [03_berka_sql_analysis.sql](SQL/03_berka_sql_analysis.sql) | Contains 10 SQL business-analysis questions covering customers, accounts, transactions, standing orders, loans, regions, and cards |
+| [Data_Quality.md](Data_Quality.md) | Consolidated SQL + Python data-quality assessment, flags, impact, treatment, and analytical limitations |
+| [01_data_preparation_and_profiling.ipynb](Python/01_data_preparation_and_profiling.ipynb) | Loads, prepares, profiles, validates, and checks the eight Berka datasets in Python |
+| [02_berka_python_analysis.ipynb](Python/02_berka_python_analysis.ipynb) | Performs 12 business-analysis questions across four analytical modules with visualizations and business insights |
 | `README.md` | Project overview, analytical scope, workflow, findings, tools, and status |
 
 ---
@@ -144,7 +164,7 @@ Analyze standing-order payment categories, counts, total payment amounts, and th
 ### Credit & Regional Analysis
 
 **Q7. Loan Portfolio & Repayment Status**  
-Measure loan counts, total exposure, and portfolio shares across repayment statuses.
+Measure loan counts, original loan principal, and portfolio shares across repayment statuses.
 
 **Q8. Debt-Service Burden**  
 Compare scheduled monthly loan payments with observed monthly account inflows to assess repayment pressure.
@@ -189,7 +209,7 @@ The second notebook contains **four analytical modules and 12 business questions
 ### MODULE 1 — Customer Value & Cards
 
 **Q1 — RFM Analysis**  
-Calculate customer-level Recency, Frequency, and Monetary metrics using observed transaction behavior.
+Calculate Recency, Frequency, and Monetary metrics for account owners using observed transaction behavior.
 
 **Q2 — RFM Scoring & Segmentation**  
 Convert RFM measures into scores and classify customers into Low, Medium, and High observed-value segments.
@@ -197,12 +217,7 @@ Convert RFM measures into scores and classify customers into Low, Medium, and Hi
 **Q3 — RFM Segment vs Card Tier**  
 Compare customer-value segments with card adoption and card tiers.
 
-**Key result:**  
-The RFM segmentation produced three balanced groups:
-
-- **Low:** 1,253
-- **Medium:** 1,252
-- **High:** 1,253
+The current notebook attributes transaction activity to account owners. The revised segment counts still need a full run on the original dataset.
 
 Card transaction behavior also differed across tiers. Classic cards generated the highest observed transaction volume and total transaction value, while Gold cards recorded the highest average transaction size.
 
@@ -237,7 +252,7 @@ The moving-average analysis provides a smoother account-level view and helps dis
 ### MODULE 3 — Credit Risk Drivers
 
 **Q7 — Loan Portfolio & Repayment Status**  
-Analyze loan distribution and exposure by repayment status.
+Analyze loan distribution and original principal by repayment status.
 
 **Q8 — Debt-Service Burden & Repayment Pressure**  
 Compare scheduled loan payments with observed average monthly inflows.
@@ -246,17 +261,17 @@ Compare scheduled loan payments with observed average monthly inflows.
 Examine the relationship between loan amount, duration, and repayment status.
 
 **Key result:**  
-The portfolio contains **682 loans** with total exposure of approximately **103.26 million**.
+The portfolio contains **682 loans** with original loan principal of approximately **103.26 million**.
 
 Status C represents:
 
 - **403 loans**
 - **59.09% of loan count**
-- **66.90% of total loan exposure**
+- **66.90% of total original loan principal**
 
-Status B represents **31 loans (4.55%)** and approximately **4.22% of total loan exposure**.
+Status B represents **31 loans (4.55%)** and approximately **4.22% of total original loan principal**.
 
-Debt-service burden analysis showed that most observed loans have relatively lower scheduled-payment burden compared with observed average monthly inflows, while a smaller group has substantially higher repayment pressure.
+Debt-service burden compares scheduled payments with observed inflows for status C and D loans on accounts open for the full analysis window. SQL and Python use the same 12 complete months preceding the latest transaction month. Months without recorded inflow count as zero.
 
 Loan amount and duration also show a clear positive portfolio pattern: larger loans generally tend to have longer repayment durations.
 
@@ -264,29 +279,29 @@ Loan amount and duration also show a clear positive portfolio pattern: larger lo
 
 ### MODULE 4 — Geographic Macro-Risk
 
-**Q10 — Regional Loan Risk & Default Rate**  
-Build a district-level dataset combining observed loan default rates with regional economic indicators.
+**Q10 — Regional Loan Risk & Status-B Share**  
+Build a district-level dataset combining status-B share with regional economic indicators.
 
 **Q11 — Macro-Risk Correlation Analysis**  
-Measure correlations between average salary, unemployment, crime, and observed default rate.
+Measure correlations between average salary, unemployment, 1995 crime count, and status-B share.
 
-**Q12 — Unemployment vs Default Relationship**  
-Use district-level observations and a regression scatter plot to visually examine unemployment versus observed default rate.
+**Q12 — Unemployment vs Status-B Share**  
+Use district-level observations and a regression scatter plot to visually examine unemployment versus status-B share.
 
 **Key result:**  
-Observed default rates vary across districts, but the district-level macroeconomic variables did not show meaningful linear relationships with default rate.
+The status-B share varies across districts, but the district-level macroeconomic variables did not show meaningful linear relationships with status-B share.
 
-Correlation with observed default rate:
+Correlation with status-B share:
 
 | Indicator | Correlation |
 |---|---:|
 | Average Salary | **0.0127** |
 | Unemployment Rate | **0.0622** |
-| Crime Rate | **-0.0124** |
+| 1995 Crime Count | **-0.0124** |
 
-The unemployment-versus-default scatter plot also showed widely dispersed district observations rather than a clear upward linear pattern.
+The scatter plot of unemployment versus status-B share also showed widely dispersed district observations rather than a clear upward linear pattern.
 
-A high district default percentage should also be interpreted with its loan population. For example, Sokolov recorded a **50% observed default rate**, but this represented **1 defaulted loan out of only 2 loans**.
+A high district status-B share should also be interpreted with its loan population. For example, Sokolov recorded a **50% status-B share**, but this represented **1 status-B loan out of only 2 loans**.
 
 ---
 
@@ -330,7 +345,7 @@ The raw data was preserved. No source records were deleted or manually corrected
 
 For the complete assessment, impact, treatment decisions, and SQL/Python reconciliation notes, see:
 
-`DataQuality.md`
+[Data_Quality.md](Data_Quality.md)
 
 ---
 
@@ -350,13 +365,13 @@ The 30-day moving average adds a time-based view of account behavior and helps i
 
 ### Credit Risk
 
-Credit exposure is concentrated in status C, while a smaller group of loans falls into other repayment-status categories. Debt-service burden highlights loans where scheduled monthly payments are high relative to observed account inflows.
+original loan principal is concentrated in status C, while a smaller group of loans falls into other repayment-status categories. Debt-service burden highlights loans where scheduled monthly payments are high relative to observed account inflows.
 
 Loan amount and duration also move together in the observed portfolio, with larger loans generally having longer repayment terms.
 
 ### Geographic Risk
 
-Regional macroeconomic indicators provide useful context, but they were not strong standalone explanations of observed default-rate variation in this dataset. The analysis therefore supports combining geographic information with customer, account, transaction, and loan-level factors rather than relying on regional indicators alone.
+Regional macroeconomic indicators provide useful context, but they were not strong standalone explanations of variation in the observed status-B share in this dataset. The analysis therefore supports combining geographic information with customer, account, transaction, and loan-level factors rather than relying on regional indicators alone.
 
 ---
 
@@ -373,14 +388,14 @@ The Python project includes business-focused visualizations across the four modu
 - 30-Day Moving Balance Trajectory — line chart
 
 ### Module 3
-- Loan Exposure by Repayment Status — bar chart
+- original loan principal by Repayment Status — bar chart
 - Debt-Service Burden Distribution — histogram
 - Loan Amount vs Loan Duration — scatter plot
 
 ### Module 4
-- Regional Default Rate — horizontal bar chart
+- Regional Status-B Share — horizontal bar chart
 - Macro-Risk Correlation — correlation heatmap
-- Unemployment vs Default Rate — regression scatter plot
+- Unemployment vs Status-B Share — regression scatter plot
 
 The visualizations are designed to support business interpretation rather than simply display statistical output.
 
@@ -411,16 +426,16 @@ Scheduled Monthly Loan Payment
 
 The inflow measure is based on observed `PRIJEM` transactions and should not automatically be interpreted as salary or guaranteed income.
 
-### Observed Default Rate
+### Status-B Share
 
 ```text
-Default Rate (%) =
-Defaulted Loans (Status B)
+Status-B share (%) =
+status-B loans (Status B)
 ÷ Total Loans
 × 100
 ```
 
-The district-level default rate is an observed portfolio measure and should be interpreted together with the number of loans in the district.
+The district-level status-B share is an observed portfolio measure and should be interpreted together with the number of loans in the district.
 
 ### Correlation
 
@@ -495,7 +510,10 @@ The purpose of validation was to understand the data and its limitations, not to
 
 The completed analysis establishes findings across customer value, liquidity, credit risk, and geographic risk.
 
-The recommendations below summarize findings from the completed SQL and Python analysis. The project is focused on reproducible analysis and documented insights, without an Excel dashboard.
+- Review ongoing status-D loans separately and compare scheduled payments with observed inflows.
+- Show loan counts beside every district percentage, especially for districts with small portfolios.
+
+The revised owner-level RFM and debt-service burden results still need a full run on the original dataset.
 
 ---
 
@@ -503,7 +521,7 @@ The recommendations below summarize findings from the completed SQL and Python a
 
 For the complete SQL and Python data-quality assessment, flagged conditions, impact, treatment decisions, and methodology notes:
 
-**`DataQuality.md`**
+**[Data_Quality.md](Data_Quality.md)**
 
 ---
 
@@ -511,12 +529,12 @@ For the complete SQL and Python data-quality assessment, flagged conditions, imp
 
 | Phase | File / Area | Status |
 |---|---|---|
-| Database Setup & Profiling | `01_berka_setup_and_profiling.sql` | ✅ Complete |
-| Data Validation | `02_berka_data_validation.sql` | ✅ Complete |
-| SQL Business Analysis | `03_berka_sql_analysis.sql` | ✅ Complete |
-| Consolidated Data Quality Report | `DataQuality.md` | ✅ Complete |
-| Python Data Preparation & Profiling | `01_data_preparation_and_profiling.ipynb` | ✅ Complete |
-| Python Business Analysis | `02_berka_python_analysis.ipynb` | ✅ Complete |
+| Database Setup & Profiling | [01_berka_setup_and_profiling.sql](SQL/01_berka_setup_and_profiling.sql) | ✅ Complete |
+| Data Validation | [02_berka_data_validation.sql](SQL/02_berka_data_validation.sql) | ✅ Complete |
+| SQL Business Analysis | [03_berka_sql_analysis.sql](SQL/03_berka_sql_analysis.sql) | ✅ Complete |
+| Consolidated Data Quality Report | [Data_Quality.md](Data_Quality.md) | ✅ Complete |
+| Python Data Preparation & Profiling | [01_data_preparation_and_profiling.ipynb](Python/01_data_preparation_and_profiling.ipynb) | ✅ Complete |
+| Python Business Analysis | [02_berka_python_analysis.ipynb](Python/02_berka_python_analysis.ipynb) | ✅ Complete |
 | Business Insights & Recommendations | README | ✅ Documented |
 
 **Current Status: SQL & Python Complete**

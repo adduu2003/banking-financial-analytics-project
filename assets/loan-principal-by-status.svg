@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="650" height="275" viewBox="0 0 650 275" role="img" aria-labelledby="title">
+<title id="title">Original loan principal by status, millions</title>
+<rect width="650" height="275" rx="12" fill="#f4f7fb"/>
+<g font-family="system-ui,sans-serif" fill="#172944">
+<text x="28" y="40" font-size="23" font-weight="700">Original loan principal by status</text>
+<text x="28" y="65" font-size="14">Millions · Berka PKDD’99</text>
+<text x="28" y="107" font-size="16">A</text><rect x="56" y="89" width="115" height="25" rx="4" fill="#5878b7"/><text x="185" y="107" font-size="15">18.60</text>
+<text x="28" y="149" font-size="16">B</text><rect x="56" y="131" width="27" height="25" rx="4" fill="#5878b7"/><text x="97" y="149" font-size="15">4.36</text>
+<text x="28" y="191" font-size="16">C</text><rect x="56" y="173" width="428" height="25" rx="4" fill="#234aa0"/><text x="498" y="191" font-size="15">69.08</text>
+<text x="28" y="233" font-size="16">D</text><rect x="56" y="215" width="70" height="25" rx="4" fill="#5878b7"/><text x="140" y="233" font-size="15">11.22</text>
+</g></svg>

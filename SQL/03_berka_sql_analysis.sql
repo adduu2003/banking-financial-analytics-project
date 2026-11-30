@@ -622,126 +622,51 @@ FROM loan_summary
 ORDER BY total_loan_amount DESC;
 
 
-/*
- * Question 8: Debt-Service Burden
- * ----------------------------------------------------------------------------
- * What we're trying to analyze here:
- * - Understand how large a borrower's monthly loan payment is compared
- *   with their average monthly account inflow.
- * - Calculate each borrower's monthly inflow from PRIJEM transactions.
- * - Calculate the 12-month average monthly inflow for each account.
- * - Compare the monthly loan payment with the borrower's average monthly inflow.
- * - Calculate the Debt-Service Burden ratio to understand the relative
- *   repayment burden on borrowers.
+/* Question 8: Scheduled payments relative to inflows for ongoing loans.
+ * Use 12 complete calendar months preceding the latest transaction month.
+ * Restrict to accounts open for the full window and include zero-inflow months.
  */
 
--- ============================================
 -- Q8. DEBT-SERVICE BURDEN
 -- ============================================
 
--- Step 1: Convert the transaction date into a proper PostgreSQL date
--- so we can group transactions by month.
+-- Shared cutoff with Python Q8: exclude the latest observed month.
 WITH transaction_dates AS (
-    SELECT
-        account_id,
-        TO_DATE(trans_date::TEXT, 'YYMMDD') AS transaction_date,
-        amount,
-        trans_type
+    SELECT account_id, TO_DATE(LPAD(trans_date::text, 6, '0'), 'YYMMDD') AS txn_date,
+           amount, trans_type
     FROM trans
 ),
-
--- Step 2: Calculate the total money received by each account in each month.
--- PRIJEM represents money coming into the account.
-monthly_inflows AS (
-    SELECT
-        account_id,
-        DATE_TRUNC('month', transaction_date)::DATE AS month,
-        SUM(
-            CASE
-                WHEN trans_type = 'PRIJEM' THEN amount
-                ELSE 0
-            END
-        ) AS monthly_inflow
+cutoff AS (
+    SELECT DATE_TRUNC('month', MAX(txn_date))::date AS end_month
     FROM transaction_dates
-    GROUP BY
-        account_id,
-        DATE_TRUNC('month', transaction_date)
 ),
-
--- Step 3: Calculate the 12-month rolling average of monthly inflows.
--- RANGE is used because we want a calendar-based time window.
-rolling_inflows AS (
-    SELECT
-        account_id,
-        month,
-        monthly_inflow,
-        ROUND(
-            AVG(monthly_inflow) OVER (
-                PARTITION BY account_id
-                ORDER BY month
-                RANGE BETWEEN INTERVAL '12 months' PRECEDING
-                      AND CURRENT ROW
-            ),
-            2
-        ) AS avg_monthly_inflow_12_months
-    FROM monthly_inflows
+inflows AS (
+    SELECT t.account_id, SUM(t.amount) AS total_inflow
+    FROM transaction_dates t
+    CROSS JOIN cutoff c
+    WHERE t.trans_type = 'PRIJEM'
+      AND t.txn_date >= c.end_month - INTERVAL '12 months'
+      AND t.txn_date < c.end_month
+    GROUP BY t.account_id
 ),
-
--- Step 4: Find the most recent available monthly inflow for each account.
--- This gives us the latest 12-month average available in the dataset.
-latest_inflow AS (
-    SELECT
-        account_id,
-        month,
-        avg_monthly_inflow_12_months
-    FROM (
-        SELECT
-            account_id,
-            month,
-            avg_monthly_inflow_12_months,
-            ROW_NUMBER() OVER (
-                PARTITION BY account_id
-                ORDER BY month DESC
-            ) AS row_num
-        FROM rolling_inflows
-    ) ranked_inflows
-    WHERE row_num = 1
-),
-
--- Step 5: Connect each loan with the account's latest 12-month
--- average monthly inflow.
-loan_burden AS (
-    SELECT
-        l.loan_id,
-        l.account_id,
-        l.payments AS monthly_loan_payment,
-        li.avg_monthly_inflow_12_months
+eligible_loans AS (
+    SELECT l.loan_id, l.account_id, l.status, l.payments AS monthly_loan_payment,
+           COALESCE(i.total_inflow, 0) / 12.0 AS average_monthly_inflow
     FROM loan l
-    JOIN latest_inflow li
-        ON l.account_id = li.account_id
+    JOIN account a ON a.account_id = l.account_id
+    CROSS JOIN cutoff c
+    LEFT JOIN inflows i ON i.account_id = l.account_id
     WHERE l.status IN ('C', 'D')
+      AND TO_DATE(LPAD(a.create_date::text, 6, '0'), 'YYMMDD')
+          <= c.end_month - INTERVAL '12 months'
 )
-
--- Step 6: Calculate the Debt-Service Burden ratio.
-SELECT
-    loan_id,
-    account_id,
-    ROUND(monthly_loan_payment, 2) AS monthly_loan_payment,
-    ROUND(avg_monthly_inflow_12_months, 2) AS avg_monthly_inflow_12_months,
-    ROUND(
-        monthly_loan_payment
-        / NULLIF(avg_monthly_inflow_12_months, 0),
-        4
-    ) AS debt_service_burden_ratio,
-    ROUND(
-        monthly_loan_payment * 100.0
-        / NULLIF(avg_monthly_inflow_12_months, 0),
-        2
-    ) AS debt_service_burden_percentage
-FROM loan_burden
-
--- Show borrowers with the highest payment burden first.
-ORDER BY debt_service_burden_percentage DESC;
+SELECT loan_id, account_id, status, monthly_loan_payment,
+       ROUND(average_monthly_inflow, 2) AS average_monthly_inflow,
+       CASE WHEN average_monthly_inflow > 0
+            THEN ROUND(100.0 * monthly_loan_payment / average_monthly_inflow, 2)
+       END AS debt_service_burden_pct
+FROM eligible_loans
+ORDER BY debt_service_burden_pct DESC NULLS LAST, loan_id;
 
 
 /*
